@@ -91,20 +91,28 @@
 </style>
 
 <script>
+
 const state = {
-  payeeVpa: "madhank08145%40oksbi",
-  merchantName: "Madhan%20Kumar%20B",
+  payeeVpa: "madhank08145@oksbi",
+  merchantName: "Madhan Kumar B",
   amount: "10.00",
+  upiUri: ""
 };
 
 const PAYMENT_ID = "KC123456";
 
 function sanitizeUpiUri(raw) {
   if (typeof raw !== "string") return null;
+
   const trimmed = raw.trim();
 
-  if (!trimmed.toLowerCase().startsWith("upi://pay?")) return null;
-  if (!/^upi:\/\/pay\?[a-zA-Z0-9_\-\.=\&\%\+:\@\/]*$/i.test(trimmed)) return null;
+  if (!trimmed.toLowerCase().startsWith("upi://pay?")) {
+    return null;
+  }
+
+  if (!/^upi:\/\/pay\?[a-zA-Z0-9_\-\.=\&\%\+:\@\/]*$/i.test(trimmed)) {
+    return null;
+  }
 
   return trimmed;
 }
@@ -115,21 +123,25 @@ function getUpiIntentUri() {
     if (sanitized) return sanitized;
   }
 
-  if (!state.payeeVpa || !state.amount || !PAYMENT_ID) return null;
+  if (!state.payeeVpa || !state.amount || !PAYMENT_ID) {
+    return null;
+  }
 
   const params = new URLSearchParams({
     pa: state.payeeVpa,
     pn: state.merchantName,
     am: state.amount,
     cu: "INR",
-    tn: PAYMENT_ID
+    tr: PAYMENT_ID,
+    tn: "KOCART Order"
   });
 
-  return sanitizeUpiUri("upi://pay?" + params.toString());
+  return sanitizeUpiUri(`upi://pay?${params.toString()}`);
 }
 
 function handleOpenUpiIntent() {
   const uri = getUpiIntentUri();
+
   if (!uri) {
     alert("Invalid UPI payment details.");
     return;
@@ -148,11 +160,13 @@ function handleUpiAppClick(appName) {
     return;
   }
 
-  alert("Please open KOCART on your mobile phone to pay using " + appName);
+  alert(`Please open KOCART on your mobile to pay using ${appName}`);
 }
 
 document.getElementById("upiAmount").textContent =
-  "₹" + Number(state.amount).toFixed(2);
+  `₹${Number(state.amount).toFixed(2)}`;
+
+
 </script>    
 
     <!-- <div id="root"></div>
