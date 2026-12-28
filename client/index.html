@@ -92,79 +92,35 @@
 
 <script>
 
+
 const state = {
   payeeVpa: "madhank08145@oksbi",
   merchantName: "Madhan Kumar B",
-  amount: "10.00",
-  upiUri: ""
+  amount: "10.00"
 };
 
-const PAYMENT_ID = "KC123456";
-
-function sanitizeUpiUri(raw) {
-  if (typeof raw !== "string") return null;
-
-  const trimmed = raw.trim();
-
-  if (!trimmed.toLowerCase().startsWith("upi://pay?")) {
-    return null;
-  }
-
-  if (!/^upi:\/\/pay\?[a-zA-Z0-9_\-\.=\&\%\+:\@\/]*$/i.test(trimmed)) {
-    return null;
-  }
-
-  return trimmed;
-}
-
 function getUpiIntentUri() {
-  if (state.upiUri) {
-    const sanitized = sanitizeUpiUri(state.upiUri);
-    if (sanitized) return sanitized;
-  }
-
-  if (!state.payeeVpa || !state.amount || !PAYMENT_ID) {
-    return null;
-  }
+  if (!state.payeeVpa || !state.amount) return null;
 
   const params = new URLSearchParams({
     pa: state.payeeVpa,
     pn: state.merchantName,
     am: state.amount,
     cu: "INR",
-    tr: PAYMENT_ID,
-    tn: "KOCART Order"
+    tn: "KOCART Test Payment"
   });
 
-  return sanitizeUpiUri(`upi://pay?${params.toString()}`);
+  return `upi://pay?${params.toString()}`;
 }
 
 function handleOpenUpiIntent() {
   const uri = getUpiIntentUri();
 
-  if (!uri) {
-    alert("Invalid UPI payment details.");
-    return;
+  if (uri) {
+    window.location.href = uri;
   }
-
-  window.location.assign(uri);
 }
 
-function handleUpiAppClick(appName) {
-  const isMobileDevice =
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    window.innerWidth <= 767;
-
-  if (isMobileDevice) {
-    handleOpenUpiIntent();
-    return;
-  }
-
-  alert(`Please open KOCART on your mobile to pay using ${appName}`);
-}
-
-document.getElementById("upiAmount").textContent =
-  `₹${Number(state.amount).toFixed(2)}`;
 
 
 </script>    
