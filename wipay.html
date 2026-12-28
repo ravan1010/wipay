@@ -1,0 +1,147 @@
+
+<div class="upi-payment">
+  <h2>Choose UPI App</h2>
+  <p>Pay securely using your preferred UPI app.</p>
+
+  <div class="upi-amount">
+    <span>Amount to pay</span>
+    <strong id="upiAmount">₹10.00</strong>
+  </div>
+
+  <button onclick="handleUpiAppClick('Google Pay')">
+    <span class="upi-icon gpay">G</span>
+    Google Pay
+    <span>→</span>
+  </button>
+
+  <button onclick="handleUpiAppClick('PhonePe')">
+    <span class="upi-icon phonepe">P</span>
+    PhonePe
+    <span>→</span>
+  </button>
+
+  <button onclick="handleUpiAppClick('Paytm')">
+    <span class="upi-icon paytm">P</span>
+    Paytm
+    <span>→</span>
+  </button>
+
+  <p class="upi-note">
+    You will be redirected to your UPI app to complete payment.
+  </p>
+</div>
+
+<style>
+.upi-payment {
+  max-width: 380px;
+  margin: 30px auto;
+  padding: 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 18px;
+  font-family: Arial, sans-serif;
+  background: white;
+  color: #222;
+}
+.upi-payment h2 { margin: 0 0 8px; }
+.upi-payment p { color: #777; font-size: 13px; }
+.upi-amount {
+  display: flex;
+  justify-content: space-between;
+  padding: 18px 0;
+  margin: 18px 0;
+  border-bottom: 1px solid #eee;
+}
+.upi-amount strong { font-size: 20px; }
+.upi-payment button {
+  width: 100%;
+  padding: 14px;
+  margin: 7px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+.upi-payment button span:last-child { margin-left: auto; }
+.upi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: bold;
+  background: #eee;
+}
+.gpay { color: #4285f4; }
+.phonepe { color: #6739b7; }
+.paytm { color: #00a5e8; }
+.upi-note { text-align: center; margin-top: 18px; }
+</style>
+
+<script>
+const state = {
+  payeeVpa: "",
+  merchantName: "KOCART",
+  amount: "10.00",
+};
+
+const PAYMENT_ID = "KC123456";
+
+function sanitizeUpiUri(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+
+  if (!trimmed.toLowerCase().startsWith("upi://pay?")) return null;
+  if (!/^upi:\/\/pay\?[a-zA-Z0-9_\-\.=\&\%\+:\@\/]*$/i.test(trimmed)) return null;
+
+  return trimmed;
+}
+
+function getUpiIntentUri() {
+  if (state.upiUri) {
+    const sanitized = sanitizeUpiUri(state.upiUri);
+    if (sanitized) return sanitized;
+  }
+
+  if (!state.payeeVpa || !state.amount || !PAYMENT_ID) return null;
+
+  const params = new URLSearchParams({
+    pa: state.payeeVpa,
+    pn: state.merchantName,
+    am: state.amount,
+    cu: "INR",
+    tn: PAYMENT_ID
+  });
+
+  return sanitizeUpiUri("upi://pay?" + params.toString());
+}
+
+function handleOpenUpiIntent() {
+  const uri = getUpiIntentUri();
+  if (!uri) {
+    alert("Invalid UPI payment details.");
+    return;
+  }
+
+  window.location.assign(uri);
+}
+
+function handleUpiAppClick(appName) {
+  const isMobileDevice =
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    window.innerWidth <= 767;
+
+  if (isMobileDevice) {
+    handleOpenUpiIntent();
+    return;
+  }
+
+  alert("Please open KOCART on your mobile phone to pay using " + appName);
+}
+
+document.getElementById("upiAmount").textContent =
+  "₹" + Number(state.amount).toFixed(2);
+</script>
