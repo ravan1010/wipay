@@ -14,8 +14,8 @@ const MOCK_STORES = [
   , 
   {
     id: "2",
-    storeName: "Madhan Kumar B",
-    upiId: "madhank08145@oksbi", // Replace with a real test UPI ID
+    storeName: "N R store",
+    upiId: "Q224230915@ybl", // Replace with a real test UPI ID
     lat: 12.1552,
     lng: 77.1015,
   },
