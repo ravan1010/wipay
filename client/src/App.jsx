@@ -15,8 +15,6 @@ const MOCK_STORES = [
   {
     id: "2",
     storeName: "Madhan Kumar B",
-    ownerName: "Suresh Gowda",
-    bankName: "HDFC Bank",
     upiId: "madhank08145@oksbi", // Replace with a real test UPI ID
     lat: 12.1552,
     lng: 77.1015,
@@ -79,18 +77,14 @@ export default function App() {
   })).sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999));
 
   // Build the UPI URI
-  const getUpiUrl = (store, amt) => {
-    const params = new URLSearchParams({
-      pa: store.upiId,
-      pn: store.storeName, 
-      cu: "INR",
-      tn: `Payment to ${store.storeName}`,
-    }); 
-    if (amt && Number(amt) > 0) {
-      params.append("am", amt);
-    }
-    return `upi://pay?${params.toString()}`;
-  };
+const getUpiUrl = (store) => {
+  const params = new URLSearchParams({
+    pa: store.upiId,
+    pn: store.storeName,
+    cu: "INR",
+  });
+  return `upi://pay?${params.toString()}`;
+};
 
   return (
     <div className="min-h-screen bg-slate-100 p-4 font-sans text-slate-800">
