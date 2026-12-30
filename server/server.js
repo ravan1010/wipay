@@ -7,6 +7,8 @@ import dbconnection from "./db.js";
 import youpiPaymentRouter from "./routes/youpiPayment.js";
 import adminRouter from "./routes/admin.js";
 import clientRouter from "./routes/client.js";
+import youpiWebhookRouter from "./routes/youpiWebhook.js";
+
 
 const port = process.env.PORT || 5001;
 const app = express();
@@ -40,6 +42,8 @@ app.get("/i", (req, res) => {
 app.use("/api/payments", youpiPaymentRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/client", clientRouter);
+
+app.use("/api/webhooks", youpiWebhookRouter);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

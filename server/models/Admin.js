@@ -8,7 +8,7 @@ const adminSchema = new mongoose.Schema(
     upiId: { type: String, required: true, trim: true },
     merchantCategoryCode: { type: String, default: "5411" },
     razorpayAccountId: { type: String },
-    isVerified: { type: Boolean, default: false },
+    isVerified: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
     location: {
       type: {
