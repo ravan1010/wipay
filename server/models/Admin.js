@@ -28,6 +28,6 @@ const adminSchema = new mongoose.Schema(
 
 adminSchema.index({ location: "2dsphere" });
 
-const Admin = mongoose.model("Admin", adminSchema);
+const Admin = mongoose.model("Marchent", adminSchema);
 
 export default Admin;
