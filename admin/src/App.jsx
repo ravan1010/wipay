@@ -84,7 +84,7 @@ export default function app() {
       const res = await axios.post(
         `${API_BASE_URL}/api/admin/register`,
         {
-          storeName: storeName.trim(),
+          storeName: storeName.trim(), 
           email: email.trim().toLowerCase(),
           phone: phone.trim(),
           upiId: upiId.trim(),

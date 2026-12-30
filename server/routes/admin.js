@@ -1,7 +1,7 @@
 import express from "express";
 import Admin from "../models/Admin.js"
 const router = express.Router();
-
+ 
 
 // routes/admin.js
 router.post('/register', async (req, res) => {
@@ -14,7 +14,7 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'Invalid UPI ID format' });
     }
 
-    const admin = await admin.create({
+    const admin = await Admin.create({
       storeName,
       email,
       phone,
@@ -31,3 +31,5 @@ router.post('/register', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+export default router;

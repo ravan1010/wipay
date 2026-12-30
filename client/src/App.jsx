@@ -31,7 +31,7 @@ export default function App() {
         try {
           const params = new URLSearchParams({
             lat: String(coords.latitude),
-            lng: String(coords.longitude),
+            lng: String(coords.longitude), 
             radiusInMeters: '300',
           });
           const res = await fetch(`${API_BASE}/api/client/nearby-admins?${params}`);

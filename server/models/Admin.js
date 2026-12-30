@@ -29,4 +29,6 @@ const adminSchema = new mongoose.Schema({
 // CRITICAL: Create 2dsphere index for geospatial queries
 adminSchema.index({ location: '2dsphere' });
 
-module.exports = mongoose.model('Admin', adminSchema);
+const Admin = mongoose.model('Admin', adminSchema);
+
+export default Admin;

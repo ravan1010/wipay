@@ -5,7 +5,8 @@ import cors from 'cors';
 
 // import youpiWebhookRouter from './routes/youpiWebhook.js'
 import youpiPaymentRouter from './routes/youpiPayment.js'
-
+import Admin from "./routes/admin.js"
+import client from "./routes/client.js"
 
 import path from 'path'; 
    
@@ -60,6 +61,9 @@ app.get('/i', (req, res) => {
 
 
 app.use("/api/payments", youpiPaymentRouter);
+app.use('/api/admin', Admin)
+app.use('/api/client', client)
+
 
 
 const __filename = fileURLToPath(import.meta.url);
