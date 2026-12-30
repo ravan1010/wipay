@@ -1,185 +1,154 @@
-import React, { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from 'react';
 
-// Mock data simulating your Node.js/MongoDB backend response
-const MOCK_STORES = [
-  {
-    id: "1",
-    storeName: "Sri Sai Supermart",
-    ownerName: "Ramesh Kumar",
-    bankName: "State Bank of India",
-    upiId: "example@oksbi", // Replace with a real test UPI ID
-    lat: 12.1558,
-    lng: 77.1088,
-  },
-  , 
-  {
-    id: "2",
-    storeName: "N R store",
-    upiId: "Q224230915@ybl", // Replace with a real test UPI ID
-    lat: 12.1552,
-    lng: 77.1015,
-  },
-  {
-    id: "3",
-    storeName: "Bypass Coffee Stop",
-    ownerName: "Mahesh",
-    bankName: "ICICI Bank",
-    upiId: "example@okicici", // Replace with a real test UPI ID
-    lat: 12.2958,
-    lng: 76.6394,
-  },
-];
+const API_BASE = import.meta.env.VITE_API_URL || '';
 
-// Haversine formula to calculate distance in kilometers
-function getDistanceKm(lat1, lon1, lat2, lon2) {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
+function buildAndroidIntentUrl(upiUrl, packageName) {
+  // upiUrl format: "upi://pay?pa=..."
+  const query = upiUrl.replace(/^upi:\/\//i, '');
+  const pkgPart = packageName ? `package=${packageName};` : '';
+  return `intent://${query}#Intent;scheme=upi;${pkgPart}end`;
 }
 
 export default function App() {
-  const [userLoc, setUserLoc] = useState(null);
-  const [locError, setLocError] = useState("");
-  const [selectedStore, setSelectedStore] = useState(null);
-  const [amount, setAmount] = useState("");
+  const [admins, setAdmins] = useState([]);
+  const [selectedAdmin, setSelectedAdmin] = useState(null);
+  const [amount, setAmount] = useState('');
+  const [status, setStatus] = useState('Locating nearby stores...');
+  const [awaitingReturn, setAwaitingReturn] = useState(false);
+  const pendingTxnRef = useRef(null);
+
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   useEffect(() => {
     if (!navigator.geolocation) {
-      setLocError("Geolocation is not supported by your browser.");
+      setStatus('Geolocation is not supported on this browser.');
       return;
     }
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserLoc({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
+      async ({ coords }) => {
+        try {
+          const params = new URLSearchParams({
+            lat: String(coords.latitude),
+            lng: String(coords.longitude),
+            radiusInMeters: '300',
+          });
+          const res = await fetch(`${API_BASE}/api/client/nearby-admins?${params}`);
+          const data = await res.json();
+          setAdmins(data.admins || []);
+          setStatus(data.admins?.length ? '' : 'No verified stores found nearby.');
+        } catch {
+          setStatus('Could not load nearby stores.');
+        }
       },
-      (err) => setLocError(`Location error: ${err.message}`),
-      { enableHighAccuracy: true }
+      () => setStatus('Location permission is required to find nearby counters.'),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }, []);
 
-  // Sort stores by nearest distance if user location is available
-  const storesWithDistance = MOCK_STORES.map((store) => ({
-    ...store,
-    distance: userLoc
-      ? getDistanceKm(userLoc.lat, userLoc.lng, store.lat, store.lng)
-      : null,
-  })).sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999));
+  // Detect when the user comes back from GPay / PhonePe / Paytm
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && awaitingReturn) {
+        setAwaitingReturn(false);
+        setStatus(
+          `Returned from UPI app (Ref: ${pendingTxnRef.current}). Confirm payment with counter if not auto-verified.`
+        );
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [awaitingReturn]);
 
-  // Build the UPI URI
-const getUpiUrl = (store) => {
-  const params = new URLSearchParams({
-    pa: store.upiId,
-    pn: store.storeName,
-    cu: "INR",
-  });
-  return `upi://pay?${params.toString()}`;
-};
+  const launchUpi = async (admin, packageName = '') => {
+    if (!isMobile) {
+      setStatus('Open this page on a mobile phone to launch a UPI app directly.');
+      return;
+    }
+
+    const q = amount && Number(amount) > 0 ? `?amount=${encodeURIComponent(amount)}` : '';
+    const res = await fetch(`${API_BASE}/api/payments/upi-payload/${admin._id}${q}`);
+    if (!res.ok) {
+      setStatus('Unable to prepare UPI payment link.');
+      return;
+    }
+
+    const { upiUrl, txnRef } = await res.json();
+    pendingTxnRef.current = txnRef;
+    setAwaitingReturn(true);
+
+    const targetUrl =
+      isAndroid && packageName ? buildAndroidIntentUrl(upiUrl, packageName) : upiUrl;
+
+    window.location.href = targetUrl;
+  };
 
   return (
-    <div className="min-h-screen bg-slate-100 p-4 font-sans text-slate-800">
-      <div className="mx-auto max-w-md space-y-4">
-        <header className="rounded-xl bg-blue-600 p-4 text-white shadow">
-          <h1 className="text-xl font-bold">Nearby UPI Pay</h1>
-          <p className="text-xs text-blue-100">
-            {userLoc
-              ? `GPS: ${userLoc.lat.toFixed(4)}, ${userLoc.lng.toFixed(4)}`
-              : locError || "Fetching your location..."}
-          </p>
-        </header>
+    <div className="p-4 max-w-md mx-auto space-y-4">
+      <h1 className="text-lg font-semibold">Nearby Counters</h1>
+      {status && <p className="text-sm text-gray-600">{status}</p>}
 
-        {/* Store List */}
-        {!selectedStore ? (
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-              Select a Nearby Store
-            </h2>
-            {storesWithDistance.map((store) => (
-              <div
-                key={store.id}
-                onClick={() => setSelectedStore(store)}
-                className="cursor-pointer rounded-xl bg-white p-4 shadow-sm transition hover:border-blue-500 hover:shadow border border-slate-200"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-bold text-slate-900">
-                      {store.storeName}
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Owner: {store.ownerName} • {store.bankName}
-                    </p>
-                    <p className="mt-1 font-mono text-xs text-blue-600">
-                      {store.upiId}
-                    </p>
-                  </div>
-                  {store.distance !== null && (
-                    <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">
-                      {store.distance < 1
-                        ? `${Math.round(store.distance * 1000)} m`
-                        : `${store.distance.toFixed(1)} km`}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          /* Payment Screen */
-          <div className="rounded-xl bg-white p-5 shadow">
-            <button
-              onClick={() => {
-                setSelectedStore(null);
-                setAmount("");
-              }}
-              className="mb-3 text-sm font-medium text-blue-600 hover:underline"
-            >
-              ← Back to stores
-            </button>
-
-            <h2 className="text-lg font-bold">{selectedStore.storeName}</h2>
-            <p className="text-sm text-slate-600">
-              {selectedStore.ownerName} ({selectedStore.bankName})
-            </p>
-            <p className="mt-1 font-mono text-xs text-slate-500">
-              UPI ID: {selectedStore.upiId}
-            </p>
-
-            <div className="mt-4">
-              <label className="block text-xs font-semibold uppercase text-slate-500">
-                Amount (INR)
-              </label>
-              <input
-                type="number"
-                placeholder="Enter amount (optional)"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-lg font-semibold focus:border-blue-500 focus:outline-none"
-              />
+      <div className="space-y-2">
+        {admins.map((admin) => (
+          <button
+            key={admin._id}
+            type="button"
+            onClick={() => setSelectedAdmin(admin)}
+            className="w-full text-left p-3 rounded border flex justify-between items-center"
+          >
+            <div>
+              <div className="font-medium">{admin.storeName}</div>
+              <div className="text-xs text-gray-500">{admin.upiId}</div>
             </div>
-
-            <a
-              href={getUpiUrl(selectedStore, amount)}
-              className="mt-5 block w-full rounded-lg bg-green-600 py-3 text-center font-bold text-white shadow transition hover:bg-green-700"
-            >
-              Pay with UPI App
-            </a>
-
-            <div className="mt-4 rounded-lg bg-slate-50 p-2 text-[11px] break-all text-slate-500 font-mono">
-              {getUpiUrl(selectedStore, amount)}
-            </div>
-          </div>
-        )}
+            <span className="text-xs font-medium">{admin.distance} m</span>
+          </button>
+        ))}
       </div>
+
+      {selectedAdmin && (
+        <div className="p-4 rounded border space-y-3">
+          <div className="font-medium">Pay {selectedAdmin.storeName}</div>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="1"
+            step="0.01"
+            placeholder="Optional amount (INR)"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="w-full border rounded px-3 py-2"
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => launchUpi(selectedAdmin)}
+              className="col-span-2 bg-black text-white rounded py-2.5 font-medium"
+            >
+              Open UPI App
+            </button>
+            {isAndroid && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => launchUpi(selectedAdmin, 'com.google.android.apps.nbu.paisa.user')}
+                  className="border rounded py-2 text-sm"
+                >
+                  GPay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => launchUpi(selectedAdmin, 'com.phonepe.app')}
+                  className="border rounded py-2 text-sm"
+                >
+                  PhonePe
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
