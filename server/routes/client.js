@@ -1,13 +1,15 @@
 import express from "express";
-import Admin from "../models/Admin.js"
+import Admin from "../models/Admin.js";
+
 const router = express.Router();
 
-// routes/client.js
-router.get('/nearby-admins', async (req, res) => {
-  const { lat, lng, radiusInMeters = 500 } = req.query;
+router.get("/nearby-admins", async (req, res) => {
+  const latitude = Number(req.query.lat);
+  const longitude = Number(req.query.lng);
+  const radiusInMeters = Math.min(Math.max(parseInt(req.query.radiusInMeters || "500", 10), 50), 10000);
 
-  if (!lat || !lng) {
-    return res.status(400).json({ error: 'Latitude and longitude are required' });
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return res.status(400).json({ error: "Valid latitude and longitude are required" });
   }
 
   try {
@@ -15,23 +17,24 @@ router.get('/nearby-admins', async (req, res) => {
       {
         $geoNear: {
           near: {
-            type: 'Point',
-            coordinates: [parseFloat(lng), parseFloat(lat)]
+            type: "Point",
+            coordinates: [longitude, latitude],
           },
-          distanceField: 'distance', // output field in meters
-          maxDistance: parseInt(radiusInMeters, 10),
+          distanceField: "distance",
+          maxDistance: radiusInMeters,
           spherical: true,
-          query: { isActive: true, isVerified: true }
-        }
+          query: { isActive: true, isVerified: true },
+        },
       },
       {
         $project: {
           storeName: 1,
           upiId: 1,
-          distance: { $round: ['$distance', 0] } // round to nearest meter
-        }
+          merchantCategoryCode: 1,
+          distance: { $round: ["$distance", 0] },
+        },
       },
-      { $limit: 20 }
+      { $limit: 20 },
     ]);
 
     res.json({ admins });
@@ -41,4 +44,3 @@ router.get('/nearby-admins', async (req, res) => {
 });
 
 export default router;
-   

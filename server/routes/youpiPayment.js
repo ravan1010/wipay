@@ -1,59 +1,38 @@
 import express from "express";
+import crypto from "crypto";
+import Admin from "../models/Admin.js";
 
 const router = express.Router();
 
-router.post("/create", async (req, res) => {
+router.get("/upi-payload/:adminId", async (req, res) => {
   try {
-    const { orderId, amount } = req.body;
-
-    if (!orderId || !amount || Number(amount) <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid payment details",
-      });
+    const admin = await Admin.findById(req.params.adminId).lean();
+    if (!admin || !admin.isActive) {
+      return res.status(404).json({ error: "Store not found or inactive" });
     }
 
-    const response = await fetch(
-      `${process.env.YOUPI_API_URL}/api/v1/payments`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Merchant-Id": process.env.YOUPI_MERCHANT_ID,
-        },
-        body: JSON.stringify({
-          orderId,
-          amount: Number(amount).toFixed(2),
-          currency: "INR",
-          returnUrl: `${process.env.FRONTEND_URL}/payment/return`,
-        }),
+    const txnRef = `WPY${Date.now()}${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+    const params = new URLSearchParams({
+      pa: admin.upiId,
+      pn: admin.storeName,
+      mc: admin.merchantCategoryCode || "5411",
+      tr: txnRef,
+      tn: `Order ${txnRef}`,
+      cu: "INR",
+    });
+
+    if (req.query.amount !== undefined && req.query.amount !== "") {
+      const parsedAmount = Number(req.query.amount);
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        return res.status(400).json({ error: "Invalid amount" });
       }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error("YouPI API error:", data);
-
-      return res.status(response.status).json({
-        success: false,
-        message: data.message || "YouPI payment creation failed",
-      });
+      params.set("am", parsedAmount.toFixed(2));
     }
 
-    return res.json({
-      success: true,
-      paymentId: data.paymentId,
-      checkoutUrl: data.checkoutUrl,
-    });
-
-  } catch (error) {
-    console.error("Payment error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Payment initialization failed",
-    });
+    const upiUrl = `upi://pay?${params.toString()}`;
+    res.json({ upiUrl, txnRef });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
