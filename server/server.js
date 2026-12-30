@@ -24,6 +24,8 @@ app.use(cookieParser())
 
 const allowedOrigins = [
   "http://localhost:5173",
+  "https://admin-lyart-nine-40.vercel.app",
+  "https://client-black-five-60.vercel.app"
 ];
 
 app.use(
